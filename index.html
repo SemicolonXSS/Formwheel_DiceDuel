@@ -18,7 +18,7 @@
 <header class="header"><a class="logo fw-hub-logo" href="https://semicolonxss.github.io/Formwheel/" aria-label="FormWheel 메인으로 이동"><span class="fw-hub-form">Form</span><span class="fw-hub-icon" aria-hidden="true"></span><span class="fw-hub-wheel">Wheel</span></a></header>
 <main class="container">
 <section class="hero"><h1>Dice Duel</h1><p>10가지 속성 주사위로 최대 5라운드 대결!</p></section>
-<section id="lobby" class="panel">
+<section class="panel" id="localPuzzle"><h2>🧩 주사위 논리 퍼즐</h2><p>서로 마주 보는 눈의 합이 7인 일반 주사위입니다. 5문제를 풀어 보세요.</p><button type="button" class="primary" id="puzzleStart">퍼즐 시작</button><div id="puzzleBody" hidden><p id="puzzleQuestion"></p><div id="puzzleAnswers" style="display:flex;gap:8px;flex-wrap:wrap"></div><p id="puzzleFeedback" role="status"></p><button type="button" class="secondary" id="puzzleNext" disabled>다음 문제</button></div></section><section id="lobby" class="panel">
 <h2 class="panelTitle">🎲 Dice Duel 시작</h2>
 <label for="nickname">닉네임</label><input id="nickname" maxlength="12" autocomplete="off" placeholder="닉네임을 입력하세요">
 <div class="actions"><button id="createBtn" class="primary">방 만들기</button><button id="showJoinBtn" class="secondary">방 참가</button></div>
@@ -51,7 +51,9 @@
 <div id="overlay" class="overlay"><div class="modal"><div id="modalEmoji" class="modalEmoji">🏆</div><h2 id="winnerTitle">승리!</h2><p id="winnerText">게임이 끝났습니다.</p><div class="modalActions"><button id="rematchBtn" class="primary">다시 대결</button><button id="leaveBtn" class="secondary">로비</button></div></div></div>
 
 
-<script src="./assets/app.js"></script>
+<script>
+(()=>{const $=id=>document.getElementById(id),questions=[1,5,3,6,2];let index=0,score=0,answered=false;function show(){answered=false;$("puzzleNext").disabled=true;$("puzzleFeedback").textContent="";$("puzzleQuestion").textContent=(index+1)+"/5 · "+questions[index]+"의 반대편 눈은?";$("puzzleAnswers").replaceChildren();for(let n=1;n<=6;n++){const b=document.createElement("button");b.type="button";b.className="secondary";b.style.minHeight="44px";b.textContent=n;b.onclick=()=>{if(answered)return;answered=true;const correct=7-questions[index];if(n===correct)score++;$("puzzleFeedback").textContent=(n===correct?"정답!":"정답은 "+correct+"입니다.")+" · "+score+"점";for(const el of $("puzzleAnswers").children)el.disabled=true;$("puzzleNext").disabled=false;};$("puzzleAnswers").append(b)}}$("puzzleStart").onclick=()=>{index=score=0;$("puzzleBody").hidden=false;$("puzzleStart").textContent="다시 시작";show()};$("puzzleNext").onclick=()=>{if(!answered)return;if(++index===questions.length){$("puzzleQuestion").textContent="완료! "+score+"/5";$("puzzleAnswers").replaceChildren();$("puzzleNext").disabled=true;return}show()};})();
+</script><script src="./assets/app.js"></script>
 <script type="module" src="./assets/app-2.js?v=20261011-matchmaking"></script>
 <script type="module" src="https://semicolonxss.github.io/Formwheel/assets/live-presence.js?v=20261017-duration"></script>
 <script>
