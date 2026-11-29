@@ -44,18 +44,18 @@ dieGrid.innerHTML="";
 Object.entries(DICE).forEach(([key,d])=>{
 const card=document.createElement("div");card.className="dieCard";card.dataset.key=key;
 card.innerHTML='<div class="dieTop"><span class="dieIcon">'+d.icon+'</span><span class="dieName">'+d.name+'</span><span class="selectedBadge" style="display:none">선택</span></div><div class="dieDesc">'+d.desc+'</div>';
-card.onclick=()=>selectDie(key);dieGrid.appendChild(card);
+card.setAttribute("role","button");card.tabIndex=0;card.setAttribute("aria-pressed","false");card.onclick=()=>selectDie(key);card.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectDie(key);}};dieGrid.appendChild(card);
 });
 }
 async function selectDie(key){
-if(!roomData||roomData.status!=="waiting")return;
+if(!roomData||roomData.status!=="waiting"||!Object.hasOwn(DICE,key))return;
 try{await update(ref(db,ROOT+"/"+currentRoom+"/player"+playerNo()),{die:key})}
 catch(e){console.error(e);status(choiceStatus,"주사위 선택에 실패했습니다.","error")}
 }
 function updateChoiceUI(){
 if(!roomData)return;
-const selected=roomData["player"+playerNo()]?.die;
-document.querySelectorAll(".dieCard").forEach(c=>{const yes=!!selected&&c.dataset.key===selected;c.classList.toggle("selected",yes);c.querySelector(".selectedBadge").style.display=yes?"inline-block":"none"});
+const raw=roomData["player"+playerNo()]?.die;const selected=Object.hasOwn(DICE,raw)?raw:null;
+document.querySelectorAll(".dieCard").forEach(c=>{const yes=!!selected&&c.dataset.key===selected;c.classList.toggle("selected",yes);c.setAttribute("aria-pressed",String(yes));c.querySelector(".selectedBadge").style.display=yes?"inline-block":"none"});
 choiceStatus.textContent=selected?DICE[selected].icon+" "+DICE[selected].name+" 선택 완료!":"주사위를 선택하세요.";
 choiceStatus.className="status"+(selected?" success":"");
 }
