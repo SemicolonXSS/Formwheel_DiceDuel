@@ -20,10 +20,11 @@
 <section class="hero"><h1>Dice Duel</h1><p>10가지 속성 주사위로 최대 5라운드 대결!</p></section>
 <section id="lobby" class="panel">
 <h2 class="panelTitle">🎲 Dice Duel 시작</h2>
-<input id="nickname" maxlength="12" autocomplete="off" placeholder="닉네임을 입력하세요">
+<label for="nickname">닉네임</label><input id="nickname" maxlength="12" autocomplete="off" placeholder="닉네임을 입력하세요">
 <div class="actions"><button id="createBtn" class="primary">방 만들기</button><button id="showJoinBtn" class="secondary">방 참가</button></div>
-<div id="joinBox" class="joinBox"><input id="roomInput" maxlength="4" inputmode="numeric" placeholder="4자리 방 코드"><button id="joinBtn" class="primary full" style="margin-top:10px">참가하기</button></div>
-<div id="lobbyStatus" class="status">닉네임을 입력하고 방을 만들어보세요.</div>
+<div id="joinBox" class="joinBox"><label for="roomInput">방 코드</label><input id="roomInput" maxlength="4" inputmode="numeric" placeholder="4자리 방 코드"><button id="joinBtn" class="primary full" style="margin-top:10px">참가하기</button></div>
+<div id="lobbyStatus" class="status" role="status" aria-live="polite">닉네임을 입력하고 방을 만들어보세요.</div>
+<details style="margin-top:16px"><summary>📖 속성 상성 가이드</summary><p>화염 → 바람 → 독 → 전기 → 얼음 → 화염</p><p>행운 → 수정 → 황금 · 그림자 ↔ 무지개</p><p>화살표는 기존 게임 코드에 등록된 상성 방향입니다. 상성이 유리해도 결과가 보장되지는 않습니다.</p></details>
 </section>
 <section id="waiting" class="panel" style="display:none">
 <div class="roomCode"><small>방 코드</small><strong id="roomCodeText">----</strong><br><button id="copyRoomBtn" class="secondary copyButton">코드 복사</button></div>
