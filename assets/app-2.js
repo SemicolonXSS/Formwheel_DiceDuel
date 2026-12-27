@@ -1,9 +1,12 @@
+import{getAuth,setPersistence,inMemoryPersistence,signInAnonymously}from"https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
 import{getDatabase,ref,set,get,update,onValue,onDisconnect,runTransaction}from"https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js";
 
 const firebaseConfig={apiKey:"AIzaSyBreTSe1m0-xlbF4aupnU5isRZCihR25IE",authDomain:"formwheel.firebaseapp.com",databaseURL:"https://formwheel-default-rtdb.firebaseio.com",projectId:"formwheel",storageBucket:"formwheel.firebasestorage.app",messagingSenderId:"431583088241",appId:"1:431583088241:web:74e0e34ea1e3e1170c55d0",measurementId:"G-T372YXDF8D"};
 const app=initializeApp(firebaseConfig),db=getDatabase(app);
-const MAX_ROUNDS=5,ROOT="diceDuel";
+const MAX_ROUNDS=5,ROOT="diceDuel/v2";
+const auth=getAuth(app);let authReady;
+function getPlayerUid(){return authReady??=(async()=>{await setPersistence(auth,inMemoryPersistence);return (await signInAnonymously(auth)).user.uid})().catch(e=>{authReady=null;throw e});}
 
 const DICE={
 flame:{name:"화염 주사위",icon:"🔥",desc:"7 가중치 +10% · 바람에 강함",counter:"wind"},
@@ -28,7 +31,6 @@ const miniRoomCode=$("miniRoomCode"),roundText=$("roundText"),gameName1=$("gameN
 const overlay=$("overlay"),modalEmoji=$("modalEmoji"),winnerTitle=$("winnerTitle"),winnerText=$("winnerText"),rematchBtn=$("rematchBtn"),leaveBtn=$("leaveBtn");
 
 function randomRoom(){return String(Math.floor(1000+Math.random()*9000))}
-function makeId(p){return p+"_"+Date.now()+"_"+Math.random().toString(36).slice(2)}
 function roomRef(){return ref(db,ROOT+"/"+currentRoom)}
 function nick(){return nickname.value.trim().replace(/\s+/g," ").slice(0,12)}
 function status(el,msg,type=""){el.textContent=msg;el.className="status"+(type?" "+type:"")}
@@ -220,12 +222,13 @@ async function createRoom(){
 const n=nick();if(!n){status(lobbyStatus,"닉네임을 먼저 입력해주세요.","error");nickname.focus();return}
 createBtn.disabled=true;status(lobbyStatus,"Firebase에 방을 만드는 중...");
 try{
-let code=null;for(let i=0;i<20;i++){const c=randomRoom(),s=await get(ref(db,ROOT+"/"+c));if(!s.exists()){code=c;break}}
+myId=await getPlayerUid();let code=null;for(let i=0;i<20;i++){const c=randomRoom(),s=await get(ref(db,ROOT+"/"+c));if(!s.exists()){code=c;break}}
 if(!code)throw new Error("방 번호 생성 실패");
-myId=makeId("host");myRole="host";myNickname=n;currentRoom=code;
-await set(roomRef(),{status:"waiting",roundState:"waiting",roundWinner:0,hostId:myId,player1:{id:myId,nickname:n,score:0,die:null,connected:true},player2:null,round:1,dice1:null,dice2:null,roundResults:{"1":null,"2":null},lastResult:"",lastRollEvent:"",lastRollPlayer:0});
+myRole="host";myNickname=n;currentRoom=code;
+const initial={status:"waiting",roundState:"waiting",roundWinner:0,hostId:myId,player1:{id:myId,nickname:n,score:0,die:null,connected:true},player2:null,round:1,dice1:null,dice2:null,roundResults:{"1":null,"2":null},lastResult:"",lastRollEvent:"",lastRollPlayer:0};
+const result=await runTransaction(roomRef(),d=>d===null?initial:undefined,{applyLocally:false});if(!result.committed)throw new Error("방 번호 충돌. 다시 시도해주세요.");
 await onDisconnect(ref(db,ROOT+"/"+currentRoom+"/player1/connected")).set(false);enterWaiting();listen();
-}catch(e){console.error(e);status(lobbyStatus,"Firebase 연결/권한을 확인해주세요. "+(e.message||""),"error");createBtn.disabled=false}
+}catch(e){console.error(e);status(lobbyStatus,"Firebase 연결/권한을 확인해주세요. "+(e.message||""),"error");createBtn.disabled=false;if(!roomListener){currentRoom="";myRole="";myNickname=""}}
 }
 
 async function joinRoom(){
@@ -234,16 +237,16 @@ if(!n){status(lobbyStatus,"닉네임을 먼저 입력해주세요.","error");ret
 if(!/^\d{4}$/.test(code)){status(lobbyStatus,"4자리 방 코드를 입력해주세요.","error");return}
 joinBtn.disabled=true;status(lobbyStatus,"방을 확인하는 중...");
 try{
-const rr=ref(db,ROOT+"/"+code),s=await get(rr);if(!s.exists())throw new Error("존재하지 않는 방입니다.");
+myId=await getPlayerUid();const rr=ref(db,ROOT+"/"+code),s=await get(rr);if(!s.exists())throw new Error("존재하지 않는 방입니다.");
 const d=s.val();if(d.status!=="waiting")throw new Error("이미 시작된 게임입니다.");if(d.player2)throw new Error("이미 2명이 참가한 방입니다.");
-myId=makeId("player");myRole="player";myNickname=n;currentRoom=code;
+if(d.hostId===myId)throw new Error("자신의 방에는 참가할 수 없습니다.");myRole="player";myNickname=n;currentRoom=code;
 const claim=await runTransaction(rr,d=>{
  if(d===null)return null;if(d.status!=="waiting"||d.player2)return;
  d.player2={id:myId,nickname:n,score:0,die:null,connected:true};return d;
 },{applyLocally:false});
 if(!claim.committed||claim.snapshot.val()?.player2?.id!==myId)throw new Error("다른 참가자가 먼저 입장했거나 게임이 시작되었습니다.");
 await onDisconnect(ref(db,ROOT+"/"+currentRoom+"/player2/connected")).set(false);enterWaiting();listen();
-}catch(e){console.error(e);status(lobbyStatus,e.message||"참가 실패","error");joinBtn.disabled=false}
+}catch(e){console.error(e);status(lobbyStatus,e.message||"참가 실패","error");joinBtn.disabled=false;if(!roomListener){currentRoom="";myRole="";myNickname=""}}
 }
 
 function enterWaiting(){lobby.style.display="none";waiting.style.display="block";game.classList.remove("show");roomCodeText.textContent=currentRoom;renderDieChoices();updateWaiting()}
@@ -320,7 +323,7 @@ await update(roomRef(),{status:"playing",roundState:"rolling",roundWinner:0,roun
 
 
 /* 랜덤 1:1 매칭: 기존 방 코드 입장과 별개인 공개 대기열 */
-const mmRoot="formwheelMatchmaking/diceDuel";
+const mmRoot="formwheelMatchmaking/diceDuelV2";
 let mmSearching=false,mmHosting=false,mmTimer=null,mmQueueCode="",mmBusy=false;
 const mmButton=document.createElement("button");
 mmButton.type="button";mmButton.className="secondary";mmButton.textContent="🎲 랜덤 상대 찾기";
@@ -349,24 +352,17 @@ async function mmTick(){
      status(waitingStatus,"🎲 랜덤 상대를 찾고 있어요. 다른 플레이어가 들어오면 자동 연결됩니다.");
      return;
    }
-   const snap=await get(ref(db,mmRoot));
-   const entries=Object.entries(snap.val()||{}).filter(([code,v])=>/^\d{4}$/.test(code)&&v&&v.ownerId&&v.createdAt>Date.now()-120000&&!v.claimId);
+   await getPlayerUid();const snap=await get(ref(db,mmRoot));
+   const entries=Object.entries(snap.val()||{}).filter(([code,v])=>/^\d{4}$/.test(code)&&v&&v.ownerId&&v.createdAt>Date.now()-120000);
    for(const [code,entry] of entries){
-     const room=(await get(ref(db,"diceDuel/"+code))).val();
+     const room=(await get(ref(db,ROOT+"/"+code))).val();
      if(!room||room.status!=="waiting"||room.player2||!room.player1?.connected)continue;
-     const claimId=makeId("match");
-     const claim=await runTransaction(ref(db,mmRoot+"/"+code),v=>{
-       if(!v||v.ownerId!==entry.ownerId||v.claimId||v.createdAt<Date.now()-120000)return;
-       v.claimId=claimId;return v;
-     },{applyLocally:false});
-     if(!claim.committed)continue;
      roomInput.value=code;
      await joinRoom();
-     if(myRole==="player"&&currentRoom===code){
+     if(myRole==="player"&&currentRoom===code&&roomListener){
        await mmCleanup();
        return;
      }
-     await runTransaction(ref(db,mmRoot+"/"+code),v=>{if(!v||v.claimId!==claimId)return;delete v.claimId;return v;},{applyLocally:false});
    }
    if(!mmHosting&&!currentRoom){
      await createRoom();
@@ -391,7 +387,7 @@ mmCancel.onclick=async()=>{
  const code=mmQueueCode;
  await mmCleanup();
  if(code){
-   const rr=ref(db,"diceDuel/"+code);
+   const rr=ref(db,ROOT+"/"+code);
    await runTransaction(rr,v=>v?.hostId===myId&&!v.player2&&v.status==="waiting"?null:undefined,{applyLocally:false});
  }
  location.reload();

@@ -68,7 +68,7 @@
 function show(){answered=false;$("puzzleProgress").value=index;$("puzzleNext").disabled=true;$("puzzleFeedback").textContent="";const q=questions[index];$("puzzleQuestion").textContent=(index+1)+"/"+questions.length+" · "+q.q;$("puzzleAnswers").replaceChildren();for(const n of q.choices){const b=document.createElement("button");b.type="button";b.className="secondary";b.style.minHeight="44px";b.textContent=n;b.onclick=()=>{if(answered)return;answered=true;if(n===q.a)score++;else missed.push(q);$("puzzleProgress").value=index+1;$("puzzleFeedback").textContent=(n===q.a?"정답!":"정답은 "+q.a+"입니다.")+" "+q.why+" · "+score+"점";for(const el of $("puzzleAnswers").children)el.disabled=true;$("puzzleNext").disabled=false};$("puzzleAnswers").append(b)}}
 $("puzzleStart").onclick=()=>{index=score=0;missed.length=0;$("puzzleBody").hidden=false;$("puzzleStart").textContent="다시 시작";show()};$("puzzleNext").onclick=()=>{if(!answered)return;if(++index===questions.length){$("puzzleQuestion").textContent="완료! "+score+"/"+questions.length;$("puzzleAnswers").replaceChildren();$("puzzleNext").disabled=true;$("puzzleFeedback").textContent=missed.length?"복습: "+missed.map(q=>q.q+" "+q.why).join(" · "):"모든 문제를 맞혔어요!";return}show()};})();
 </script><script src="./assets/app.js"></script>
-<script type="module" src="./assets/app-2.js?v=20261011-matchmaking"></script>
+<script type="module" src="./assets/app-2.js?v=20261227-auth-v2"></script>
 <script type="module" src="https://semicolonxss.github.io/Formwheel/assets/live-presence.js?v=20261017-duration"></script>
 <script>
 /* Secol Random 10 */
