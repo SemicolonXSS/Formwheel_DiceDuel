@@ -22,6 +22,7 @@ lucky:{name:"행운 주사위",icon:"🍀",desc:"5·6·7 가중치 +18% · 0 가
 };
 
 let myId="",myRole="",myNickname="",currentRoom="",roomData=null,roomListener=null,lastRollSeen="",resolvingRound=false,animating=false,winnerShown=false;
+let entryBusy=false;
 let animationRoundKey="",animationDone={1:false,2:false},animationStarted={1:false,2:false},revealedRoundKey="";
 const $=id=>document.getElementById(id);
 const lobby=$("lobby"),waiting=$("waiting"),game=$("game"),nickname=$("nickname"),roomInput=$("roomInput"),lobbyStatus=$("lobbyStatus"),joinBox=$("joinBox");
@@ -218,9 +219,10 @@ showRoundAnimation("🎉 ROUND "+roomData.round+" 결과 공개!");
 }
 
 
-async function createRoom(){
+async function createRoom(fromMatchmaking=false){
+if(entryBusy||currentRoom||(mmSearching&&fromMatchmaking!==true))return;
 const n=nick();if(!n){status(lobbyStatus,"닉네임을 먼저 입력해주세요.","error");nickname.focus();return}
-createBtn.disabled=true;status(lobbyStatus,"Firebase에 방을 만드는 중...");
+entryBusy=true;createBtn.disabled=true;joinBtn.disabled=true;status(lobbyStatus,"Firebase에 방을 만드는 중...");
 try{
 myId=await getPlayerUid();let code=null;for(let i=0;i<20;i++){const c=randomRoom(),s=await get(ref(db,ROOT+"/"+c));if(!s.exists()){code=c;break}}
 if(!code)throw new Error("방 번호 생성 실패");
@@ -228,14 +230,16 @@ myRole="host";myNickname=n;currentRoom=code;
 const initial={status:"waiting",roundState:"waiting",roundWinner:0,hostId:myId,player1:{id:myId,nickname:n,score:0,die:null,connected:true},player2:null,round:1,dice1:null,dice2:null,roundResults:{"1":null,"2":null},lastResult:"",lastRollEvent:"",lastRollPlayer:0};
 const result=await runTransaction(roomRef(),d=>d===null?initial:undefined,{applyLocally:false});if(!result.committed)throw new Error("방 번호 충돌. 다시 시도해주세요.");
 await onDisconnect(ref(db,ROOT+"/"+currentRoom+"/player1/connected")).set(false);enterWaiting();listen();
-}catch(e){console.error(e);status(lobbyStatus,"Firebase 연결/권한을 확인해주세요. "+(e.message||""),"error");createBtn.disabled=false;if(!roomListener){currentRoom="";myRole="";myNickname=""}}
+}catch(e){console.error(e);status(lobbyStatus,"Firebase 연결/권한을 확인해주세요. "+(e.message||""),"error");if(!roomListener){currentRoom="";myRole="";myNickname=""}}
+finally{entryBusy=false;createBtn.disabled=!!roomListener;joinBtn.disabled=!!roomListener}
 }
 
-async function joinRoom(){
+async function joinRoom(fromMatchmaking=false){
+if(entryBusy||currentRoom||(mmSearching&&fromMatchmaking!==true))return;
 const n=nick(),code=roomInput.value.replace(/\D/g,"").slice(0,4);roomInput.value=code;
 if(!n){status(lobbyStatus,"닉네임을 먼저 입력해주세요.","error");return}
 if(!/^\d{4}$/.test(code)){status(lobbyStatus,"4자리 방 코드를 입력해주세요.","error");return}
-joinBtn.disabled=true;status(lobbyStatus,"방을 확인하는 중...");
+entryBusy=true;joinBtn.disabled=true;createBtn.disabled=true;status(lobbyStatus,"방을 확인하는 중...");
 try{
 myId=await getPlayerUid();const rr=ref(db,ROOT+"/"+code),s=await get(rr);if(!s.exists())throw new Error("존재하지 않는 방입니다.");
 const d=s.val();if(d.status!=="waiting")throw new Error("이미 시작된 게임입니다.");if(d.player2)throw new Error("이미 2명이 참가한 방입니다.");
@@ -246,7 +250,8 @@ const claim=await runTransaction(rr,d=>{
 },{applyLocally:false});
 if(!claim.committed||claim.snapshot.val()?.player2?.id!==myId)throw new Error("다른 참가자가 먼저 입장했거나 게임이 시작되었습니다.");
 await onDisconnect(ref(db,ROOT+"/"+currentRoom+"/player2/connected")).set(false);enterWaiting();listen();
-}catch(e){console.error(e);status(lobbyStatus,e.message||"참가 실패","error");joinBtn.disabled=false;if(!roomListener){currentRoom="";myRole="";myNickname=""}}
+}catch(e){console.error(e);status(lobbyStatus,e.message||"참가 실패","error");if(!roomListener){currentRoom="";myRole="";myNickname=""}}
+finally{entryBusy=false;createBtn.disabled=!!roomListener;joinBtn.disabled=!!roomListener}
 }
 
 function enterWaiting(){lobby.style.display="none";waiting.style.display="block";game.classList.remove("show");roomCodeText.textContent=currentRoom;renderDieChoices();updateWaiting()}
@@ -358,14 +363,14 @@ async function mmTick(){
      const room=(await get(ref(db,ROOT+"/"+code))).val();
      if(!room||room.status!=="waiting"||room.player2||!room.player1?.connected)continue;
      roomInput.value=code;
-     await joinRoom();
+     await joinRoom(true);
      if(myRole==="player"&&currentRoom===code&&roomListener){
        await mmCleanup();
        return;
      }
    }
    if(!mmHosting&&!currentRoom){
-     await createRoom();
+     await createRoom(true);
      if(myRole!=="host"||!currentRoom)throw new Error("공개 방을 만들지 못했습니다.");
      mmHosting=true;mmQueueCode=currentRoom;
      await set(ref(db,mmRoot+"/"+currentRoom),{ownerId:myId,createdAt:Date.now()});
@@ -378,7 +383,7 @@ async function mmTick(){
 }
 mmButton.onclick=()=>{
  if(!nick()){status(lobbyStatus,"닉네임을 먼저 입력해주세요.","error");nickname.focus();return}
- if(mmSearching)return;
+ if(mmSearching||entryBusy||currentRoom)return;
  mmSearching=true;mmButton.disabled=true;mmButton.textContent="상대 검색 중…";
  status(lobbyStatus,"🎲 랜덤 상대 검색 중…");
  mmTick();mmTimer=setInterval(mmTick,2500);
