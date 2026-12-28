@@ -31,7 +31,7 @@
 <details style="margin-top:16px"><summary>📖 속성 상성 가이드</summary><p>화염 → 바람 → 독 → 전기 → 얼음 → 화염</p><p>행운 → 수정 → 황금 · 그림자 ↔ 무지개</p><p>화살표는 기존 게임 코드에 등록된 상성 방향입니다. 상성이 유리해도 결과가 보장되지는 않습니다.</p></details>
 </section>
 <section id="waiting" class="panel" style="display:none">
-<div class="roomCode"><small>방 코드</small><strong id="roomCodeText">----</strong><br><button id="copyRoomBtn" class="secondary copyButton">코드 복사</button></div>
+<div class="roomCode"><small>방 코드</small><strong id="roomCodeText">----</strong><br><button id="copyRoomBtn" class="secondary copyButton">코드 복사</button><button id="copyInviteBtn" class="secondary copyButton" type="button">🔗 초대 링크</button></div>
 <h2 class="panelTitle">👥 플레이어</h2>
 <div class="players"><div id="player1Box" class="player"><div id="player1Name" class="playerName">대기 중</div><div class="playerRole">PLAYER 1 · HOST</div></div><div id="player2Box" class="player"><div id="player2Name" class="playerName">대기 중</div><div class="playerRole">PLAYER 2</div></div></div>
 <div id="waitingStatus" class="status">친구에게 방 코드를 알려주세요.</div>
@@ -68,7 +68,7 @@
 function show(){answered=false;$("puzzleProgress").value=index;$("puzzleNext").disabled=true;$("puzzleFeedback").textContent="";const q=questions[index];$("puzzleQuestion").textContent=(index+1)+"/"+questions.length+" · "+q.q;$("puzzleAnswers").replaceChildren();for(const n of q.choices){const b=document.createElement("button");b.type="button";b.className="secondary";b.style.minHeight="44px";b.textContent=n;b.onclick=()=>{if(answered)return;answered=true;if(n===q.a)score++;else missed.push(q);$("puzzleProgress").value=index+1;$("puzzleFeedback").textContent=(n===q.a?"정답!":"정답은 "+q.a+"입니다.")+" "+q.why+" · "+score+"점";for(const el of $("puzzleAnswers").children)el.disabled=true;$("puzzleNext").disabled=false};$("puzzleAnswers").append(b)}}
 $("puzzleStart").onclick=()=>{index=score=0;missed.length=0;$("puzzleBody").hidden=false;$("puzzleStart").textContent="다시 시작";show()};$("puzzleNext").onclick=()=>{if(!answered)return;if(++index===questions.length){$("puzzleQuestion").textContent="완료! "+score+"/"+questions.length;$("puzzleAnswers").replaceChildren();$("puzzleNext").disabled=true;$("puzzleFeedback").textContent=missed.length?"복습: "+missed.map(q=>q.q+" "+q.why).join(" · "):"모든 문제를 맞혔어요!";return}show()};})();
 </script><script src="./assets/app.js"></script>
-<script type="module" src="./assets/app-2.js?v=20261227-auth-v2"></script>
+<script type="module" src="./assets/app-2.js?v=20261228-invite-v2"></script>
 <script type="module" src="https://semicolonxss.github.io/Formwheel/assets/live-presence.js?v=20261017-duration"></script>
 <script>
 /* Secol Random 10 */

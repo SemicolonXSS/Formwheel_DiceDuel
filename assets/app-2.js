@@ -1,3 +1,4 @@
+import {readInvite,buildInvite} from './invite-core.mjs?v=1';
 import{getAuth,setPersistence,inMemoryPersistence,signInAnonymously}from"https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
 import{getDatabase,ref,set,get,update,onValue,onDisconnect,runTransaction}from"https://www.gstatic.com/firebasejs/12.2.1/firebase-database.js";
@@ -254,7 +255,7 @@ await onDisconnect(ref(db,ROOT+"/"+currentRoom+"/player2/connected")).set(false)
 finally{entryBusy=false;createBtn.disabled=!!roomListener;joinBtn.disabled=!!roomListener}
 }
 
-function enterWaiting(){lobby.style.display="none";waiting.style.display="block";game.classList.remove("show");roomCodeText.textContent=currentRoom;renderDieChoices();updateWaiting()}
+function enterWaiting(){if(new URLSearchParams(location.search).has('room')){const u=new URL(location.href);u.searchParams.delete('room');history.replaceState(null,'',u.href)}lobby.style.display="none";waiting.style.display="block";game.classList.remove("show");roomCodeText.textContent=currentRoom;renderDieChoices();updateWaiting()}
 function listen(){
 if(roomListener)roomListener();
 roomListener=onValue(roomRef(),s=>{
@@ -399,7 +400,14 @@ mmCancel.onclick=async()=>{
 };
 
 createBtn.onclick=createRoom;joinBtn.onclick=joinRoom;
+// The invite URL contains a public room code only, never an auth token. Joining
+// uses the same guarded V2 transaction as manual entry.
+const inviteCode=readInvite(location.search);
+if(inviteCode){roomInput.value=inviteCode;joinBox.style.display='block';if(!nick())nickname.value='게스트';joinBtn.textContent='초대받은 방에 참가';status(lobbyStatus,'초대 링크 · 방 코드 입력 없이 참가하세요. 닉네임은 변경할 수 있습니다.')}
+const inviteButton=$('copyInviteBtn');
+inviteButton.addEventListener('click',async()=>{const link=buildInvite(currentRoom);if(!link)return;try{if(navigator.share){await navigator.share({title:'Dice Duel 초대',url:link});return}if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(link);status(waitingStatus,'초대 링크를 복사했어요.');return}window.prompt('초대 링크를 복사하세요.',link)}catch(e){if(e?.name!=='AbortError')window.prompt('초대 링크를 복사하세요.',link)}});
+
 showJoinBtn.onclick=()=>{joinBox.style.display=joinBox.style.display==="block"?"none":"block";if(joinBox.style.display==="block")roomInput.focus()};
 copyRoomBtn.onclick=async()=>{try{await navigator.clipboard.writeText(currentRoom);copyRoomBtn.textContent="복사 완료!";setTimeout(()=>copyRoomBtn.textContent="코드 복사",1200)}catch{alert("방 코드: "+currentRoom)}};
 startBtn.onclick=startGame;rollBtn.onclick=rollMine;rematchBtn.onclick=rematch;leaveBtn.onclick=()=>location.reload();
-nickname.onkeydown=e=>{if(e.key==="Enter")createRoom()};roomInput.onkeydown=e=>{if(e.key==="Enter")joinRoom()};roomInput.oninput=()=>roomInput.value=roomInput.value.replace(/\D/g,"").slice(0,4);
+nickname.onkeydown=e=>{if(e.key==="Enter"){if(inviteCode)joinRoom();else createRoom()}};roomInput.onkeydown=e=>{if(e.key==="Enter")joinRoom()};roomInput.oninput=()=>roomInput.value=roomInput.value.replace(/\D/g,"").slice(0,4);

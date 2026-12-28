@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {test} from 'node:test';import {readInvite,buildInvite} from '../assets/invite-core.mjs';
+test('round trips a four-digit invitation without personal data',()=>{assert.equal(buildInvite('0123'),'https://semicolonxss.github.io/Formwheel_DiceDuel/?room=0123');assert.equal(readInvite(new URL(buildInvite('0123')).search),'0123')});
+test('rejects malformed or duplicate invitations',()=>{for(const s of ['?room=123','?room=12345','?room=%3Cscript','?room=1234&room=5678','?room=12a4',''])assert.equal(readInvite(s),null);assert.equal(buildInvite('1234&uid=x'),null)});
